@@ -80,6 +80,7 @@ kt_rules_e2e_test(
     name = "ReshadeRulesAssertionTest",
     srcs = ["ReshadeRulesAssertionTest.kt"],
     data = ["//src/test/data/jvm/reshade"],
+    deps = ["//src/test/data/jvm/reshade:dialect_fixture"],
 )
 
 test_suite(

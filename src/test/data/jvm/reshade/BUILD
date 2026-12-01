@@ -11,6 +11,8 @@ java_library(
     srcs = glob(["**/*.java"]),
     resource_strip_prefix = "src/test/data/jvm/reshade/resources",
     resources = glob(["resources/**"]),
+    # The re-shading test compares the re-shaded type names against the unshaded `PluginStub`.
+    visibility = ["//src/test/kotlin/io/bazel/kotlin:__pkg__"],
 )
 
 jar_jar(

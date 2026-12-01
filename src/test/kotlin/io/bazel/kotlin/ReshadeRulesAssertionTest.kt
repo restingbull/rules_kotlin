@@ -16,6 +16,9 @@
 package io.bazel.kotlin
 
 import org.junit.Test
+import plugin.PluginStub
+import java.io.File
+import java.net.URLClassLoader
 import java.util.jar.JarFile
 
 /**
@@ -31,28 +34,26 @@ class ReshadeRulesAssertionTest : KotlinAssertionTestCase("src/test/data/jvm/res
   fun testPluginTypeNamesStayUnchangedWhileClassReferencesAreRelocated() {
     for (dialect in listOf("dist", "embeddable")) {
       jarTestCase("dialect_fixture_${dialect}_reshaded.jar") {
-        val references = classFileText("plugin/PluginStub.class")
-        for (name in listOf(
-          "com.google.common.collect.ImmutableList",
-          "com.google.common.collect.ImmutableSet",
-          "com.google.common.collect.ImmutableEnumSet",
-          "com.google.common.collect.ImmutableMap",
-          "com.google.common.collect.ImmutableEnumMap",
-          "kotlinx.collections.immutable.PersistentList",
-        )) {
-          check(name in references) { "user type name $name must stay unchanged" }
+        val reshaded = loadReshaded("plugin.PluginStub")
+        @Suppress("UNCHECKED_CAST")
+        val userTypes = (reshaded.getField("USER_TYPES").get(null) as Array<String>).toList()
+        check(userTypes == PluginStub.USER_TYPES.toList()) {
+          "user type names must stay unchanged, got $userTypes"
         }
-        check("org.jetbrains.kotlin.google.common.collect" !in references)
-        check("org.jetbrains.kotlin.kotlinx.collections.immutable.PersistentList" !in references)
-        check("Lorg/jetbrains/kotlin/google/common/GuavaStub;" in references) {
-          "the actual Guava class reference must still be relocated"
+        check(reshaded.getField("GUAVA_NAME").get(null) == PluginStub.GUAVA_NAME) {
+          "the user type name constant must stay unchanged"
         }
-        check("com/google/common/GuavaStub" !in references)
-        val service = "META-INF/services/org.jetbrains.kotlin.google.common.GuavaStub"
+        val guava = "org.jetbrains.kotlin.google.common.GuavaStub"
+        check((reshaded.getField("GUAVA_CLASS").get(null) as Class<*>).name == guava) {
+          "the actual Guava class literal must still be relocated"
+        }
+        check(reshaded.getField("guava").type.name == guava) {
+          "the actual Guava field type must still be relocated"
+        }
+        val service = "META-INF/services/$guava"
         assertContainsEntries(service)
         assertDoesNotContainEntries("META-INF/services/com.google.common.GuavaStub")
-        check(getInputStream(getJarEntry(service)).bufferedReader().use { it.readText().trim() } ==
-          "org.jetbrains.kotlin.google.common.GuavaStub") {
+        check(getInputStream(getJarEntry(service)).bufferedReader().use { it.readText().trim() } == guava) {
           "service provider names must still be relocated"
         }
       }
@@ -116,6 +117,13 @@ class ReshadeRulesAssertionTest : KotlinAssertionTestCase("src/test/data/jvm/res
       }
     }
   }
+
+  /**
+   * Loads [className] from this re-shaded jar alone, so the unshaded fixture on the test classpath
+   * cannot shadow it; names read through reflection are normalized to their dotted form.
+   */
+  private fun JarFile.loadReshaded(className: String): Class<*> =
+    URLClassLoader(arrayOf(File(name).toURI().toURL()), null).loadClass(className)
 
   /** The class file bytes as ISO-8859-1 text, so that constant-pool names are searchable. */
   private fun JarFile.classFileText(entry: String): String =
