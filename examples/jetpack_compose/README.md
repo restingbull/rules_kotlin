@@ -20,3 +20,9 @@ INFO: Build completed successfully, 1 total action
 
 ## Installing
 `$ bazel mobile-install //app:compose_example_app --android_platforms=//:arm64-v8a -- --launch_activity=cm.ben.android.bazel.compose.example.ui.MainActivity`
+
+## Stability check
+
+`$ bazel test //stability:stability_test`
+
+Regression check for [#1837](https://github.com/bazelbuild/rules_kotlin/issues/1837): the embedded Compose plugin is reshaded, and its `KnownStableConstructs` Guava type names must not be rewritten. The test reads the generated `$stable` field to verify that a class holding a Guava `ImmutableList` is stable.
